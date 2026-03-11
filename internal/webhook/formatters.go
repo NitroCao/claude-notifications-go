@@ -162,6 +162,25 @@ func (f *LarkFormatter) Format(status analyzer.Status, message, sessionID string
 	}, nil
 }
 
+// DingTalkFormatter formats messages for DingTalk (钉钉) with Markdown
+type DingTalkFormatter struct{}
+
+func (f *DingTalkFormatter) Format(status analyzer.Status, message, sessionID string, statusInfo config.StatusInfo) (interface{}, error) {
+	emoji := getEmojiForStatus(status)
+	text := fmt.Sprintf("### %s %s\n\n%s\n\n> Session: %s", emoji, statusInfo.Title, message, sessionID)
+
+	return map[string]interface{}{
+		"msgtype": "markdown",
+		"markdown": map[string]interface{}{
+			"title": statusInfo.Title,
+			"text":  text,
+		},
+		"at": map[string]interface{}{
+			"isAtAll": false,
+		},
+	}, nil
+}
+
 // getLarkColorTemplate returns Lark color template for status
 func getLarkColorTemplate(status analyzer.Status) string {
 	switch status {

@@ -547,6 +547,112 @@ func TestLarkFormatterUnknownStatus(t *testing.T) {
 	}
 }
 
+func TestDingTalkFormatterFormat(t *testing.T) {
+	formatter := &DingTalkFormatter{}
+	statusInfo := config.StatusInfo{
+		Title: "Task Complete",
+	}
+
+	result, err := formatter.Format(
+		analyzer.StatusTaskComplete,
+		"The task has been completed successfully",
+		"session-123",
+		statusInfo,
+	)
+
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	resultMap, ok := result.(map[string]interface{})
+	if !ok {
+		t.Fatal("Result should be a map")
+	}
+
+	// Check msgtype
+	msgType, ok := resultMap["msgtype"].(string)
+	if !ok || msgType != "markdown" {
+		t.Errorf("Expected msgtype 'markdown', got %v", msgType)
+	}
+
+	// Check markdown
+	markdown, ok := resultMap["markdown"].(map[string]interface{})
+	if !ok {
+		t.Fatal("Should have markdown map")
+	}
+
+	title, ok := markdown["title"].(string)
+	if !ok || title != "Task Complete" {
+		t.Errorf("Expected title 'Task Complete', got %v", title)
+	}
+
+	text, ok := markdown["text"].(string)
+	if !ok {
+		t.Fatal("Should have text field")
+	}
+
+	if !strings.Contains(text, "Task Complete") {
+		t.Error("Text should contain title")
+	}
+	if !strings.Contains(text, "The task has been completed successfully") {
+		t.Error("Text should contain message")
+	}
+	if !strings.Contains(text, "session-123") {
+		t.Error("Text should contain session ID")
+	}
+
+	// Check at
+	at, ok := resultMap["at"].(map[string]interface{})
+	if !ok {
+		t.Fatal("Should have at map")
+	}
+	isAtAll, ok := at["isAtAll"].(bool)
+	if !ok || isAtAll {
+		t.Errorf("Expected isAtAll false, got %v", isAtAll)
+	}
+
+	// Verify JSON serializable
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Errorf("Result should be JSON-serializable: %v", err)
+	}
+	if len(data) == 0 {
+		t.Error("JSON data should not be empty")
+	}
+}
+
+func TestDingTalkFormatterEmojis(t *testing.T) {
+	formatter := &DingTalkFormatter{}
+	statusInfo := config.StatusInfo{Title: "Test"}
+
+	tests := []struct {
+		status        analyzer.Status
+		expectedEmoji string
+	}{
+		{analyzer.StatusTaskComplete, "✅"},
+		{analyzer.StatusReviewComplete, "🔍"},
+		{analyzer.StatusQuestion, "❓"},
+		{analyzer.StatusPlanReady, "📋"},
+	}
+
+	for _, tt := range tests {
+		t.Run(string(tt.status), func(t *testing.T) {
+			result, err := formatter.Format(tt.status, "test", "session-1", statusInfo)
+			if err != nil {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+
+			resultMap := result.(map[string]interface{})
+			markdown := resultMap["markdown"].(map[string]interface{})
+			text := markdown["text"].(string)
+
+			if !strings.Contains(text, tt.expectedEmoji) {
+				t.Errorf("Expected emoji %s for %s in text: %s", tt.expectedEmoji, tt.status, text)
+			}
+		})
+	}
+}
+
 func TestGetLarkColorTemplate(t *testing.T) {
 	tests := []struct {
 		status   analyzer.Status

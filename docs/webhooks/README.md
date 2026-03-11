@@ -39,6 +39,7 @@ Choose your platform for detailed setup instructions:
 - **[Discord](discord.md)** - Rich embeds with timestamps
 - **[Telegram](telegram.md)** - HTML-formatted messages via bot
 - **[Lark/Feishu](lark.md)** - Interactive cards with colored headers
+- **[DingTalk/钉钉](dingtalk.md)** - Markdown-formatted messages via DingTalk bot
 
 ### Other Options
 

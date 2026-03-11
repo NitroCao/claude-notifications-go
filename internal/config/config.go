@@ -47,6 +47,7 @@ type WebhookConfig struct {
 	Preset         string               `json:"preset"`
 	URL            string               `json:"url"`
 	ChatID         string               `json:"chat_id"`
+	Secret         string               `json:"secret"`          // DingTalk 加签 secret（可选）
 	Format         string               `json:"format"`
 	Headers        map[string]string    `json:"headers"`
 	Retry          RetryConfig          `json:"retry"`
@@ -404,10 +405,11 @@ func (c *Config) Validate() error {
 		"discord":  true,
 		"telegram": true,
 		"lark":     true,
+		"dingtalk": true,
 		"custom":   true,
 	}
 	if c.Notifications.Webhook.Enabled && !validPresets[c.Notifications.Webhook.Preset] {
-		return fmt.Errorf("invalid webhook preset: %s (must be one of: slack, discord, telegram, lark, custom)", c.Notifications.Webhook.Preset)
+		return fmt.Errorf("invalid webhook preset: %s (must be one of: slack, discord, telegram, lark, dingtalk, custom)", c.Notifications.Webhook.Preset)
 	}
 
 	// Validate webhook format (only if webhooks are enabled)

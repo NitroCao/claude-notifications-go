@@ -620,3 +620,33 @@ func TestWebhookShutdownWaitsForRequests(t *testing.T) {
 		t.Error("Request should have completed before Shutdown returned")
 	}
 }
+
+func TestSignDingTalkURL(t *testing.T) {
+	baseURL := "https://oapi.dingtalk.com/robot/send?access_token=TOKEN"
+	secret := "SECtest1234567890"
+
+	// With secret: URL should contain timestamp and sign
+	signed, err := signDingTalkURL(baseURL, secret)
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+	if !strings.Contains(signed, "timestamp=") {
+		t.Errorf("Signed URL should contain timestamp, got: %s", signed)
+	}
+	if !strings.Contains(signed, "sign=") {
+		t.Errorf("Signed URL should contain sign, got: %s", signed)
+	}
+	if !strings.HasPrefix(signed, baseURL) {
+		t.Errorf("Signed URL should start with base URL")
+	}
+
+	// Multiple calls should produce different signs (different timestamps)
+	time.Sleep(2 * time.Millisecond)
+	signed2, err := signDingTalkURL(baseURL, secret)
+	if err != nil {
+		t.Fatalf("Unexpected error on second call: %v", err)
+	}
+	if signed == signed2 {
+		t.Error("Two calls with different timestamps should produce different signed URLs")
+	}
+}

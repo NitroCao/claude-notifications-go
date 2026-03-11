@@ -3,11 +3,15 @@ package webhook
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"sync"
 	"time"
 
@@ -68,6 +72,7 @@ func New(cfg *config.Config) *Sender {
 		"discord":  &DiscordFormatter{},
 		"telegram": &TelegramFormatter{ChatID: cfg.Notifications.Webhook.ChatID},
 		"lark":     &LarkFormatter{},
+		"dingtalk": &DingTalkFormatter{},
 	}
 
 	// Create context for graceful shutdown
@@ -150,9 +155,19 @@ func (s *Sender) sendWithRetryAndCircuitBreaker(requestID string, status analyze
 		return fmt.Errorf("invalid webhook URL: %w", err)
 	}
 
+	// Apply DingTalk signing if configured
+	targetURL := webhookCfg.URL
+	if webhookCfg.Preset == "dingtalk" && webhookCfg.Secret != "" {
+		var err error
+		targetURL, err = signDingTalkURL(targetURL, webhookCfg.Secret)
+		if err != nil {
+			return fmt.Errorf("failed to sign DingTalk URL: %w", err)
+		}
+	}
+
 	// Create request function for retry
 	sendFn := func(ctx context.Context) error {
-		return s.sendHTTPRequest(ctx, requestID, webhookCfg.URL, payload, contentType, webhookCfg.Headers)
+		return s.sendHTTPRequest(ctx, requestID, targetURL, payload, contentType, webhookCfg.Headers)
 	}
 
 	// Execute with circuit breaker and retry
@@ -313,6 +328,17 @@ func parseRetryConfig(cfg config.RetryConfig) RetryConfig {
 		MaxBackoff:     maxBackoff,
 		Multiplier:     2.0,
 	}
+}
+
+// signDingTalkURL appends timestamp and HMAC-SHA256 signature to a DingTalk webhook URL.
+// This supports DingTalk's "加签" security mode.
+func signDingTalkURL(baseURL, secret string) (string, error) {
+	timestamp := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	stringToSign := timestamp + "\n" + secret
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(stringToSign))
+	sign := url.QueryEscape(base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	return fmt.Sprintf("%s&timestamp=%s&sign=%s", baseURL, timestamp, sign), nil
 }
 
 // validateURL validates the webhook URL
